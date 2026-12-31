@@ -1,0 +1,88 @@
+import type { RuleMeta } from './types.js';
+
+export const RULES: Record<string, RuleMeta> = {
+  GHA001: {
+    id: 'GHA001',
+    title: 'Invalid workflow structure or YAML syntax',
+    severity: 'error',
+    category: 'correctness',
+    description: 'Workflow file must be valid YAML with top-level "on" trigger and "jobs" mapping.',
+  },
+  GHA002: {
+    id: 'GHA002',
+    title: 'Malformed GitHub Actions expression',
+    severity: 'error',
+    category: 'correctness',
+    description: 'Expressions inside ${{ ... }} must be closed and non-empty.',
+  },
+  GHA003: {
+    id: 'GHA003',
+    title: 'Invalid env context in reusable workflow call',
+    severity: 'error',
+    category: 'correctness',
+    description: 'Reusable workflow jobs (jobs.<id>.uses) cannot reference the env context in with, secrets, or if.',
+  },
+  GHA004: {
+    id: 'GHA004',
+    title: 'Invalid context reference',
+    severity: 'error',
+    category: 'correctness',
+    description: 'References to needs.<job> must target declared dependencies, and secrets cannot be used in job/step if conditions.',
+  },
+  GHA005: {
+    id: 'GHA005',
+    title: 'Invalid or circular job dependency graph',
+    severity: 'error',
+    category: 'dag',
+    description: 'Job needs must reference existing jobs and form a directed acyclic graph (DAG).',
+  },
+  GHA006: {
+    id: 'GHA006',
+    title: 'Potential script injection via untrusted context',
+    severity: 'warning',
+    category: 'security',
+    description: 'Untrusted github.event.* values interpolated directly in run: scripts can allow arbitrary command execution; pass via env: instead.',
+  },
+  GHA007: {
+    id: 'GHA007',
+    title: 'Unpinned third-party action reference',
+    severity: 'warning',
+    category: 'security',
+    description: 'Third-party actions should be pinned to a full 40-character commit SHA rather than mutable tags or branches.',
+  },
+  GHA008: {
+    id: 'GHA008',
+    title: 'pull_request_target with untrusted PR head checkout',
+    severity: 'error',
+    category: 'security',
+    description: 'Checking out pull_request.head in a pull_request_target workflow grants untrusted fork code access to secrets and write tokens.',
+  },
+  GHA009: {
+    id: 'GHA009',
+    title: 'Overly broad or missing workflow permissions',
+    severity: 'warning',
+    category: 'security',
+    description: 'Declare explicit least-privilege permissions (avoid write-all or omitted top-level permissions).',
+  },
+  GHA010: {
+    id: 'GHA010',
+    title: 'Missing job timeout-minutes',
+    severity: 'warning',
+    category: 'correctness',
+    description: 'Jobs without timeout-minutes default to 360 minutes (6 hours), risking wasted runner quota on hangs.',
+  },
+  GHA011: {
+    id: 'GHA011',
+    title: 'Invalid workflow_dispatch input schema or payload',
+    severity: 'error',
+    category: 'dispatch',
+    description: 'workflow_dispatch inputs must have valid types, non-empty choice options, matching defaults, and valid dispatch payloads.',
+  },
+  GHA012: {
+    id: 'GHA012',
+    title: 'Invalid matrix exclude/include configuration',
+    severity: 'warning',
+    category: 'dag',
+    description: 'Matrix exclude entries should match declared matrix keys so exclusions are not silently ignored.',
+  },
+};

@@ -1,0 +1,23 @@
+name: 'gha-guard'
+description: 'Fast GitHub Actions static analyzer, security auditor, workflow_dispatch validator, and DAG simulator'
+author: 'ExpressSpace'
+inputs:
+  paths:
+    description: 'Space-separated workflow files or directories to scan'
+    required: false
+    default: '.github/workflows'
+  strict:
+    description: 'Fail on warnings as well as errors'
+    required: false
+    default: 'false'
+  format:
+    description: 'Output format (pretty, json, sarif)'
+    required: false
+    default: 'pretty'
+  simulate:
+    description: 'Print DAG wave and matrix simulation'
+    required: false
+    default: 'true'
+runs:
+  using: 'node20'
+  main: 'dist/cli.js'
