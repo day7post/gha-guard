@@ -1,5 +1,7 @@
 # gha-guard
 
+[简体中文](./README.zh-CN.md)
+
 Fast, zero-config GitHub Actions static analyzer, security auditor, `workflow_dispatch` validator, and local DAG simulator.
 
 Built to eliminate the "push-and-pray" CI debugging loop and catch long-standing GitHub Actions pitfalls locally in **< 0.5 ms per workflow**.
