@@ -16,17 +16,23 @@ Built to eliminate the "push-and-pray" CI debugging loop and catch long-standing
   - Unpinned third-party actions (`@v4` / `@main` instead of 40-char commit SHA, `GHA007`)
   - `pull_request_target` + untrusted PR head checkout (`GHA008`)
   - Missing or overly broad `permissions: write-all` (`GHA009`)
-- **Validates `workflow_dispatch` schemas & payloads** (including comma-separated multi-choice inputs, `actions/runner#2076`)
+- **Validates `workflow_dispatch` schemas & payloads** with GitHub's [single-choice semantics](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), explicit defaults and scalar input validation. For comma-separated custom selections, use a string input and validate it in your workflow.
 - **Local DAG & Matrix Simulator** (`--simulate`): computes parallel execution waves and exact matrix expansion counts without pushing a commit.
 - **SARIF v2.1.0 & JSON output**: plugs straight into GitHub Code Scanning.
 
 ## Quick Start
 
+Clone and build (Node 20+; no global package required):
+
 ```bash
-npx gha-guard
-npx gha-guard .github/workflows/ci.yml --simulate
-npx gha-guard --dispatch '{"env":"prod","targets":"api,web"}'
-npx gha-guard --format sarif > results.sarif
+git clone https://github.com/day7post/gha-guard.git
+cd gha-guard
+npm ci
+npm run build
+node dist/cli.js
+node dist/cli.js .github/workflows/ci.yml --simulate
+node dist/cli.js --dispatch '{"env":"prod","targets":"api"}'
+node dist/cli.js --format sarif > results.sarif
 ```
 
 ## Rules
@@ -48,8 +54,10 @@ npx gha-guard --format sarif > results.sarif
 
 ## Use as a GitHub Action
 
+The composite action builds on the runner and forwards the inputs safely to the same CLI. Pin the action to a verified commit SHA in production (the example uses main for readability).
+
 ```yaml
-- uses: day7post/gha-guard@v1
+- uses: day7post/gha-guard@main
   with:
     strict: 'true'
     simulate: 'true'

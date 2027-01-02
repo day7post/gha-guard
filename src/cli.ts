@@ -26,7 +26,7 @@ Options:
 Examples:
   gha-guard
   gha-guard .github/workflows/ci.yml --simulate
-  gha-guard .github/workflows/deploy.yml --dispatch '{"env":"prod","targets":"api,web"}'
+  gha-guard .github/workflows/deploy.yml --dispatch '{"env":"prod","targets":"api"}'
   gha-guard --format sarif > results.sarif`);
 }
 
@@ -67,15 +67,21 @@ function collectWorkflowFiles(targets: string[]): string[] {
 function parseDispatchArg(raw: string): Record<string, string> {
   try {
     let text = raw.trim();
-    if (!text.startsWith('{')) {
+    if (!text.startsWith('{') && !text.startsWith('[')) {
       text = readFileSync(raw, 'utf8');
     }
-    const parsed = JSON.parse(text) as Record<string, unknown>;
-    const out: Record<string, string> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      out[k] = String(v);
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected an object of dispatch input names and scalar values.');
     }
-    return out;
+    const entries = Object.entries(parsed).map(([k, v]) => {
+      if (!['string', 'number', 'boolean'].includes(typeof v) ||
+          (typeof v === 'number' && !Number.isFinite(v))) {
+        throw new Error(`Input "${k}" must be a string, number or boolean.`);
+      }
+      return [k, String(v)];
+    });
+    return Object.fromEntries(entries);
   } catch (err) {
     console.error(`Invalid --dispatch JSON or file: ${(err as Error).message}`);
     return process.exit(2);

@@ -90,7 +90,7 @@ jobs:
     assert.ok(diagnostics.some((d) => d.ruleId === 'GHA010'));
   });
 
-  it('validates GHA011 workflow_dispatch schema and multi-choice payload (actions/runner#2076)', () => {
+  it('validates GHA011 workflow_dispatch schema with GitHub single-choice semantics', () => {
     const yml = `
 name: Deploy
 on:
@@ -113,9 +113,12 @@ jobs:
       - run: echo deploy
 `;
     const ok = analyzeWorkflowContent('deploy.yml', yml, {
-      dispatchPayload: { env: 'prod', targets: 'api,web' },
+      dispatchPayload: { env: 'prod', targets: 'api' },
     });
     assert.equal(ok.diagnostics.filter((d) => d.ruleId === 'GHA011').length, 0);
+
+    const multiple = analyzeWorkflowContent('deploy.yml', yml, { dispatchPayload: { env: 'prod', targets: 'api,web' } });
+    assert.equal(multiple.diagnostics.filter(d => d.ruleId === 'GHA011').length, 1);
 
     const bad = analyzeWorkflowContent('deploy.yml', yml, {
       dispatchPayload: { env: 'qa', targets: 'api,unknown' },
@@ -266,4 +269,33 @@ describe('property-based tests (forAll)', () => {
       }
     });
   });
+});
+
+it('accepts omitted required inputs with explicit defaults, rejects nonfinite numbers and unknown undeclared payload', () => {
+  const yml = `on:
+  workflow_dispatch:
+    inputs:
+      count:
+        type: number
+        required: true
+        default: 1
+      target:
+        type: choice
+        options: ['a,b', 'c']
+        default: 'a,b'
+permissions: read-all
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: [{ run: echo ok }]
+`;
+  const errors = (payload: Record<string, string>) => analyzeWorkflowContent('workflow.yml', yml, { dispatchPayload: payload }).diagnostics.filter(d => d.ruleId === 'GHA011');
+  assert.equal(errors({}).length, 0);
+  assert.equal(errors({target: 'a,b'}).length, 0);
+  assert.equal(errors({count: 'Infinity'}).length, 1);
+  assert.equal(errors({count: '  '}).length, 1);
+  assert.equal(errors({target: 'a'}).length, 1);
+  const noInputs = 'on:\n  workflow_dispatch: {}\n' + yml.slice(yml.indexOf('permissions:'));
+  assert.equal(analyzeWorkflowContent('workflow.yml',noInputs,{dispatchPayload:{extra:'x'}}).diagnostics.filter(d => d.ruleId==='GHA011').length,1);
 });

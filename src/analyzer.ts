@@ -82,10 +82,16 @@ function validateDispatchSchema(
   }
 
   const inputsNode = getMapValue(dispatchNode, 'inputs');
-  if (!inputsNode || !isMap(inputsNode)) return;
+  if (!inputsNode || !isMap(inputsNode)) {
+    if (payload && Object.keys(payload).length) {
+      const pos = posOf(dispatchNode, lc);
+      emit(diags, 'GHA011', file, pos.line, pos.column, 'Dispatch payload provided, but no workflow_dispatch inputs are declared.');
+    }
+    return;
+  }
 
   const validTypes = new Set(['string', 'boolean', 'number', 'choice', 'environment']);
-  const declaredInputs = new Map<string, { type: string; required: boolean; options?: string[] }>();
+  const declaredInputs = new Map<string, { type: string; required: boolean; hasDefault: boolean; options?: string[] }>();
 
   for (const pair of inputsNode.items) {
     if (!isPair(pair) || !isScalar(pair.key)) continue;
@@ -113,7 +119,7 @@ function validateDispatchSchema(
     }
 
     const requiredNode = getMapValue(inputDef, 'required');
-    const required = isScalar(requiredNode) ? Boolean(requiredNode.value) : false;
+    const required = isScalar(requiredNode) && requiredNode.value === true;
 
     let options: string[] | undefined;
     if (typeVal === 'choice') {
@@ -156,7 +162,7 @@ function validateDispatchSchema(
           dPos.column,
           `Default value "${defStr}" for boolean input "${inputName}" must be true or false.`
         );
-      } else if (typeVal === 'number' && Number.isNaN(Number(defStr))) {
+      } else if (typeVal === 'number' && (defStr.trim() === '' || !Number.isFinite(Number(defStr)))) {
         emit(
           diags,
           'GHA011',
@@ -168,33 +174,25 @@ function validateDispatchSchema(
       }
     }
 
-    declaredInputs.set(inputName, { type: typeVal, required, options });
+    const hasDefault = isScalar(defaultNode) && defaultNode.value !== undefined && defaultNode.value !== null;
+    declaredInputs.set(inputName, { type: typeVal, required, hasDefault, options });
   }
 
   if (payload) {
     const pos = posOf(inputsNode, lc);
     for (const [name, meta] of declaredInputs.entries()) {
-      const val = payload[name];
-      if (meta.required && (val === undefined || val === '')) {
+      const val = Object.hasOwn(payload, name) ? payload[name] : undefined;
+      if (meta.required && !meta.hasDefault && val === undefined) {
         emit(diags, 'GHA011', file, pos.line, pos.column, `Missing required workflow_dispatch input "${name}".`);
         continue;
       }
       if (val !== undefined && meta.type === 'choice' && meta.options) {
-        // Support comma-separated multi-choice validation or single choice
-        const parts = val.includes(',') ? val.split(',').map((s) => s.trim()) : [val];
-        for (const p of parts) {
-          if (!meta.options.includes(p)) {
-            emit(
-              diags,
-              'GHA011',
-              file,
-              pos.line,
-              pos.column,
-              `Dispatch value "${p}" for "${name}" is not in allowed options [${meta.options.join(', ')}].`
-            );
-          }
+        // GitHub choice is single-select. A comma can be part of one exact declared option.
+        if (!meta.options.includes(val)) {
+          emit(diags, 'GHA011', file, pos.line, pos.column,
+            `Dispatch value "${val}" for "${name}" must match one allowed option [${meta.options.join(', ')}].`);
         }
-      } else if (val !== undefined && meta.type === 'number' && Number.isNaN(Number(val))) {
+      } else if (val !== undefined && meta.type === 'number' && (val.trim() === '' || !Number.isFinite(Number(val)))) {
         emit(diags, 'GHA011', file, pos.line, pos.column, `Dispatch value "${val}" for "${name}" must be a number.`);
       } else if (val !== undefined && meta.type === 'boolean' && val !== 'true' && val !== 'false') {
         emit(diags, 'GHA011', file, pos.line, pos.column, `Dispatch value "${val}" for "${name}" must be true or false.`);

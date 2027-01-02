@@ -1,23 +1,31 @@
-name: 'gha-guard'
-description: 'Fast GitHub Actions static analyzer, security auditor, workflow_dispatch validator, and DAG simulator'
-author: 'ExpressSpace'
+name: gha-guard
+description: Static analyzer, workflow_dispatch validator and local DAG simulator for GitHub Actions
+author: ExpressSpace
 inputs:
   paths:
-    description: 'Space-separated workflow files or directories to scan'
-    required: false
-    default: '.github/workflows'
+    description: Space-separated workflow files or directories, or one path per line for paths with spaces
+    default: .github/workflows
   strict:
-    description: 'Fail on warnings as well as errors'
-    required: false
+    description: Fail on warnings as well as errors
     default: 'false'
   format:
-    description: 'Output format (pretty, json, sarif)'
-    required: false
-    default: 'pretty'
+    description: Output format (pretty, json, sarif)
+    default: pretty
   simulate:
-    description: 'Print DAG wave and matrix simulation'
-    required: false
+    description: Print DAG wave and matrix simulation
     default: 'true'
 runs:
-  using: 'node20'
-  main: 'dist/cli.js'
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: 22
+    - shell: bash
+      run: npm ci --prefix "$GITHUB_ACTION_PATH" && npm run build --prefix "$GITHUB_ACTION_PATH"
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/dist/action.js"
+      env:
+        GHA_GUARD_PATHS: ${{ inputs.paths }}
+        GHA_GUARD_STRICT: ${{ inputs.strict }}
+        GHA_GUARD_FORMAT: ${{ inputs.format }}
+        GHA_GUARD_SIMULATE: ${{ inputs.simulate }}
